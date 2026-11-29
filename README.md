@@ -21,6 +21,10 @@ The project asks three questions, answered on a test period of almost six years
 3. **Does a better forecast earn more money?** A simulated battery that trades on each
    forecast, profit in euros per year.
 
+For readers new to electricity markets or to probabilistic forecasting,
+[`docs/PRIMER.md`](docs/PRIMER.md) explains the data, the models and the questions from
+the beginning, defining every term.
+
 ## Answers in short
 
 1. **A pretrained foundation model, used without any training on this market, gives the
@@ -30,9 +34,11 @@ The project asks three questions, answered on a test period of almost six years
 2. **The distributional neural network does not beat the linear benchmark** on the test
    period (17.4 vs 17.5 €/MWh, Diebold–Mariano p = 0.4), although it did on validation.
    Gradient-boosted trees are the weakest learned model and badly overconfident.
-3. **Yes, a better forecast earns more.** A 1 MW / 2 MWh battery scheduled on Chronos-2
-   earns 6 700 €/MW/yr more than on the naive forecast (90.6 % of the perfect-foresight
-   profit, against 81.7 %), and 2 000 €/MW/yr more than on LEAR.
+3. **Yes, a better forecast mean earns more.** A 1 MW / 2 MWh battery scheduled on
+   Chronos-2 earns 6 700 €/MW/yr more than on the naive forecast (90.6 % of the
+   perfect-foresight profit, against 81.7 %), and 2 000 €/MW/yr more than on LEAR. The
+   schedule uses only the mean of each forecast distribution, so this tests the mean,
+   not the spread.
 
 ## The forecast
 
@@ -121,14 +127,15 @@ The full evaluation protocol was written before any model was trained:
   crisis, R3 quarter-hour prices (from Oct 2025).
 - **Rolling forward as in real use:** each day is forecast from data before it; models
   are refitted daily (M0, M1) or weekly (M2, M3).
-- **Scores:** CRPS, the mean pinball loss over the 99 quantile levels, in €/MWh (for a
+- **Scores:** CRPS, twice the mean pinball loss over the 99 quantile levels, in €/MWh (for a
   point forecast it equals the absolute error); MAE (mean absolute error) of the median;
   coverage of the central 50, 80, 90 and 98 % intervals; PIT (probability integral
   transform) histograms (the rank of the real price within the forecast distribution,
   flat if calibrated). Spikes and negative prices are
   kept and also scored separately.
 - **Error bars:** 95 % intervals from a moving-block bootstrap over days (14-day
-  blocks); Diebold–Mariano tests before claiming that one model beats another.
+  blocks); Diebold–Mariano tests before claiming that one model beats another. Both
+  are probably somewhat optimistic (see "What did not work, and limits").
 - **Battery:** 1 MW / 2 MWh, 90 % round-trip efficiency, at most one cycle per day,
   scheduled by a linear programme on the forecast mean price and paid the real prices.
 
@@ -147,7 +154,7 @@ period ([`results/battery/test.json`](results/battery/test.json)), and the seed 
 the networks and the memorisation check
 ([`results/evaluation/robustness_test.json`](results/evaluation/robustness_test.json)).
 
-**Terms.** *CRPS* (continuous ranked probability score): the mean pinball loss over the
+**Terms.** *CRPS* (continuous ranked probability score): twice the mean pinball loss over the
 99 quantiles, in €/MWh; it rewards forecasts that are both sharp and correct, and equals
 the absolute error for a point forecast. *Coverage*: the share of real prices inside
 the central 50, 80, 90 or 98 % interval of the forecast (calibrated: the nominal level). *Diebold–Mariano test*:
@@ -188,9 +195,11 @@ worse: CRPS 17.99 ± 0.12 €/MWh (normal) and 17.61 ± 0.09 (JSU), mean ± stan
 over the seeds, against 17.43 and 17.42 for the averages; a single seed scores worse
 than LEAR (17.49). The seed-to-seed spread is small compared with the gap to Chronos-2.
 
-**Calibration.** Chronos-2 and the JSU network are close to calibrated at every level;
-LightGBM's intervals are much too narrow (66 % instead of 80 %), the naive and LEAR
-forecasts slightly so.
+**Calibration.** Only the JSU network is consistent with calibration at 80 %: its 80 %
+interval holds 80.2 % [78.9, 81.6] of the real prices. Chronos-2 is slightly
+overconfident (78.3 % [77.2, 79.3]), the naive and LEAR forecasts more so (75.3 % and
+76.6 %), and LightGBM's intervals are much too narrow (66.2 %). The network with a normal
+distribution is too wide (82.9 %).
 
 ![Coverage](figures/test_coverage.png)
 ![PIT histograms](figures/test_pit.png)
@@ -202,7 +211,7 @@ real price tends to lie above the forecast median, so the forecasts are too low)
 
 **Spikes and negative prices** are kept in every score and scored separately: on the
 prices above the previous year's 99th percentile, the 80 % interval of the best models
-holds only 50–60 % of them; LightGBM's holds 13 %. Details in `results/report_test.md`.
+holds only 51–60 % of them; LightGBM's holds 13 %. Details in `results/report_test.md`.
 
 **Time of day.** All models are worst in the evening peak (19:00) and best at night.
 
@@ -210,7 +219,9 @@ holds only 50–60 % of them; LightGBM's holds 13 %. Details in `results/report_
 
 **Battery.** A 1 MW / 2 MWh battery (90 % round-trip efficiency, one cycle per day)
 is scheduled each day by a linear programme on the forecast mean price and paid the
-real prices. Perfect foresight earns 75 547 [69 762, 81 821] €/MW/yr; the naive forecast
+real prices. The profit is linear in the prices, so a schedule that maximises the
+expected profit needs only the mean of the forecast distribution: this test measures
+how good the forecast mean is, not how good its spread is. Perfect foresight earns 75 547 [69 762, 81 821] €/MW/yr; the naive forecast
 61 709 [56 277, 67 676].
 
 ![Battery profit](figures/test_battery.png)
@@ -231,7 +242,10 @@ more than LEAR (Diebold–Mariano p = 2.5 × 10⁻¹² on daily profits).
 The weights used are byte-identical to the first published version (30 Oct 2025). On
 the 365 days from 1 Nov 2025, which it cannot have seen, it still beats LEAR
 (CRPS 16.07 [13.98, 18.00] vs 16.97 [14.53, 18.90] €/MWh, p = 0.003) and both networks
-(p ≤ 0.05).
+(p ≤ 0.05). Its lead over LEAR there is 5 %, against 12 % over the whole test period; over the
+whole quarter-hour period R3 it is 6 %, about the same, so the change of market may
+explain the smaller lead, but partial memorisation of earlier prices cannot be ruled
+out.
 
 ## What did not work, and limits
 
@@ -249,6 +263,15 @@ the 365 days from 1 Nov 2025, which it cannot have seen, it still beats LEAR
   around 18:00 on the day before, after the auction, so the models see them only up to
   the day before. Published benchmarks that use them are not comparable.
 - **No fuel prices.** No free, reusable daily gas or CO₂ price source was found.
+- **The error bars are probably too small.** The bootstrap intervals widen with the
+  block length (LEAR's CRPS interval is 2.4, 3.1 and 4.2 €/MWh wide for 7-, 14- and
+  28-day blocks), so days are correlated over more than two weeks. The Diebold–Mariano
+  p-values (7 lags) may be too small for the same reason; this was not tested.
+- **The battery tests only the forecast mean.** Whether a better-calibrated distribution
+  earns more (for example with a risk-averse trader) is not tested.
+- **Publication time of the load forecast.** The backtest assumes the load forecast for
+  day D was always public by 11:00 on D−1. This was checked on only two days, in
+  November 2026 (10:10 and 10:30); earlier publication times are not recorded.
 - **Compute.** Everything ran on CPUs (the GPUs were busy with other work); tuning,
   validation and test runs took about one day on 20 cores.
 
@@ -315,7 +338,7 @@ tests/           automated tests
 results/         saved scores, tuning results and data checks; every number here comes from them
 figures/         plots made from results/ by scripts/make_figures.py
 forecasts/live/  the daily forecasts and their track record
-docs/            evaluation plan, decisions, lab notebook
+docs/            explainer, evaluation plan, decisions, lab notebook
 data/            downloaded data and backtest forecasts (not in git; re-created by scripts/)
 ```
 

@@ -611,3 +611,27 @@ validation`. CRPS [95 % block-bootstrap interval], €/MWh:
   M4 20.4 ± 4.3, M0 (six days) 41.3 ± 9.6 (standard error of the daily mean). M4 − M1 =
   +3.3 ± 3.7. Too few days, and too correlated, to compare the models or to compare with
   the test period (R3: M1 17.0, M4 16.0).
+
+## Explainer and README corrections (29 Nov 2026)
+
+- New `docs/PRIMER.md`: the data, what each model is trained on, the questions with
+  their input and output, and the project in plain terms, every term defined at first
+  use. Read cold by two reviewers playing a physics Master's student; their gaps were
+  fixed (the quarter-hour step's use of wind and solar, "prediction interval" vs "error
+  bar", the price scale per period, the CRPS integral, PIT shapes, the battery's use of
+  the mean). Every number was checked against `results/`.
+- README corrected where it overstated the saved results:
+  - CRPS is twice the mean pinball loss (as in `scores.py`), not the mean.
+  - Calibration: only the JSU network's 80 % coverage, 80.2 % [78.9, 81.6], contains
+    80 %; Chronos-2, 78.3 % [77.2, 79.3], is slightly overconfident (was "close to
+    calibrated").
+  - Error bars: the CRPS intervals widen with the bootstrap block (LEAR: 2.4, 3.1, 4.2
+    €/MWh for 7, 14, 28 days), so the 14-day intervals and the Diebold–Mariano p-values
+    are probably too small.
+  - Memorisation check: Chronos-2's lead over LEAR is 5 % after its release, 12 % over
+    the whole test, 6 % over R3; not conclusive either way.
+  - Battery: the schedule uses only the forecast mean, so the profit test measures the
+    mean, not the spread.
+  - Limit added: the load forecast for D is assumed public by 11:00 throughout the
+    backtest, checked on two days only.
+  - The README links the primer; the spike coverage reads 51–60 % (was 50–60 %).
