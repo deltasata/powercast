@@ -579,3 +579,35 @@ validation`. CRPS [95 % block-bootstrap interval], €/MWh:
   time per day drops from 24 h to at most about 8 h 20 min.
 - Tests: `tests/test_gate.py` replays every scheduled start time of 26–28 Nov
   (8 gate tests; 31 tests in total pass; ruff clean).
+
+## Daily run: first night with the 8 h window (29 Nov 2026)
+
+- Forecast for 29 Nov (not logged yet): made by GitHub Actions, started 10:16:11, written
+  10:17:33, not late. Both caches were restored (weights 6 s, data 2 s), so the forecast
+  step took 1 min 25 s instead of 8 min cold on 27 Nov. Scores for 28 Nov in the same run:
+  CRPS M4 16.28, M1 24.19, M0 16.40 €/MWh.
+- Forecast for 30 Nov: made by GitHub Actions, started 10:16:14, written 10:17:59, not
+  late, `runner: github-actions`, load forecast for D present (commit 333d9fe). Weights and
+  data restored from the cache (4 s and under 1 s); forecast step 1 min 48 s.
+- D12.4, checked against the public run list and step times (Berlin time):
+  - The last run on the old code (46123250352, queued 08:53, started 10:17 after the
+    forecast) handed over at 15:47 after the 330 min sleep cap, as expected. The fresh
+    run on the new code (46156490760) stopped 4 s after it started: "outside the window".
+  - No run between 15:48 on 28 Nov and 09:47 on 29 Nov. Of the 12 cron entries
+    (01:17–07:53 UTC), GitHub started only two runs: 09:47 (at least 54 min after the
+    nearest earlier cron time) and 10:31. The 09:47 run waited 28 min, forecast at 10:16,
+    and finished at 10:18; no hand-over was needed. The 10:31 run found the next two
+    forecasts done or outside the window and stopped in 4 s.
+  - Runner time over the 24 h from 28 Nov 10:17: 6 h 01 min, of which 5 h 30 min was the
+    old run's last sleep; the new code alone used 31 min.
+- Thin margin: only one trigger arrived before 10:15. The second (10:31) would still
+  have made an on-time forecast before the auction. Scheduled runs started per day
+  (10:00–10:00 UTC): 2, 1, 10, 12, 2 for the days ending 25–29 Nov. The cron lists
+  differed (D12.1, D12.3, D12.4), so this is one more night of evidence for the risk
+  recorded in D12.4, not a test of it. D12.4 stays unchanged. If a morning has no trigger
+  before about 11:30, the local fallback makes the forecast and D12.4 is reopened.
+- Track record, 29 Nov: CRPS M4 21.18, M1 13.33, M0 18.33 €/MWh; 80 % coverage 82 %,
+  81 %, 92 %. Five live days of M1 and M4 (25–29 Nov): mean daily CRPS M1 17.0 ± 2.7,
+  M4 20.4 ± 4.3, M0 (six days) 41.3 ± 9.6 (standard error of the daily mean). M4 − M1 =
+  +3.3 ± 3.7. Too few days, and too correlated, to compare the models or to compare with
+  the test period (R3: M1 17.0, M4 16.0).
