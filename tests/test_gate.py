@@ -1,7 +1,9 @@
-"""The daily job's gate, replayed on the runs GitHub actually started (24-28 Nov 2026)."""
+"""The daily job's gate, replayed on the runs GitHub actually started (24-30 Nov 2026)
+and on the cron list of the workflow under a range of start delays."""
 
 import datetime as dt
 import importlib.util
+import re
 from pathlib import Path
 
 spec = importlib.util.spec_from_file_location(
@@ -104,6 +106,73 @@ def test_replay_observed_triggers():
         made.add(dt.date.fromisoformat(d["day"]))
         busy_until = end + dt.timedelta(minutes=10)
     assert {dt.date(2026, 11, 27), dt.date(2026, 11, 28), dt.date(2026, 11, 29)} <= made
+
+
+WORKFLOW = Path(__file__).resolve().parents[1] / ".github" / "workflows" / "daily.yml"
+
+
+def cron_times():
+    """Trigger times of day (UTC) of the workflow; only "M */H" and "M H" entries."""
+    out = []
+    for m, h in re.findall(r'cron: "(\d+) (\S+) \* \* \*"', WORKFLOW.read_text()):
+        hours = range(0, 24, int(h[2:])) if h.startswith("*/") else [int(h)]
+        out += [dt.timedelta(hours=x, minutes=int(m)) for x in hours]
+    return sorted(out)
+
+
+def serve(starts, first_day):
+    """Replay trigger start times through the gate; return the forecast ends and the
+    longest time one chain kept a runner busy.
+
+    A trigger that GitHub starts while a chain runs waits in the concurrency group (one
+    pending run; newer ones replace it) and starts when the chain ends."""
+    made = {first_day}
+    exists = lambda day: day in made               # noqa: E731
+    busy_until, ends, busy = None, {}, dt.timedelta(0)
+    for t in sorted(starts):
+        if busy_until and t < busy_until:
+            t = busy_until
+        chain = follow(t, exists)
+        now, d = chain[-1]
+        if d["mode"] == "stop":
+            continue
+        end = now + dt.timedelta(seconds=d["wait_s"]) + dt.timedelta(minutes=10)
+        made.add(dt.date.fromisoformat(d["day"]))
+        ends[d["day"]] = (end, dt.datetime.fromisoformat(d["issue"]))
+        busy = max(busy, end - t)
+        busy_until = end
+    return ends, busy
+
+
+def test_cron_list_serves_every_morning_for_any_delay():
+    """D12.5: with triggers every 2 h, every delay from 0 to 12 h gives an on-time forecast
+    every morning, and no chain keeps a runner busy longer than 8 h 10 min."""
+    crons = cron_times()
+    assert len(crons) == 12
+    day0 = dt.datetime(2026, 12, 1, tzinfo=UTC)
+    for delay_min in range(0, 12 * 60 + 1, 10):
+        delay = dt.timedelta(minutes=delay_min)
+        starts = [day0 + dt.timedelta(days=k) + c + delay for k in range(4) for c in crons]
+        ends, busy = serve(starts, dt.date(2026, 12, 1))
+        for day in ("2026-12-03", "2026-12-04"):   # full days after the start-up
+            end, issue = ends[day]
+            assert end <= issue + dt.timedelta(minutes=11), (delay, day)
+        assert busy <= gate.WINDOW + dt.timedelta(minutes=10), delay
+
+
+def test_cron_list_with_observed_delays():
+    """The delays GitHub showed on 29-30 Nov (7.5-11.4 h, trigger order kept), applied to
+    the cron list: every morning is served on time."""
+    delays = [450, 458, 501, 521, 530, 545, 537, 538, 559, 548, 536, 520,   # 29 Nov
+              515, 527, 575, 618, 641, 669, 683]                          # 30 Nov
+    crons = cron_times()
+    day0 = dt.datetime(2026, 12, 1, tzinfo=UTC)
+    starts = [day0 + dt.timedelta(days=k) + c + dt.timedelta(minutes=delays[(12 * k + i)
+              % len(delays)]) for k in range(4) for i, c in enumerate(crons)]
+    ends, _ = serve(starts, dt.date(2026, 12, 1))
+    for day in ("2026-12-03", "2026-12-04", "2026-12-05"):
+        end, issue = ends[day]
+        assert end <= issue + dt.timedelta(minutes=11), day
 
 
 def test_summer_time():

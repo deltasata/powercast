@@ -635,3 +635,24 @@ validation`. CRPS [95 % block-bootstrap interval], €/MWh:
   - Limit added: the load forecast for D is assumed public by 11:00 throughout the
     backtest, checked on two days only.
   - The README links the primer; the spike coverage reads 51–60 % (was 50–60 %).
+
+## Daily run: triggers 8–11 h late, spread over the day (30 Nov 2026)
+
+- Forecast for 1 Dec: made by GitHub Actions, started 10:53:53, written 10:54:57, not
+  late (auction at 12:00), `runner: github-actions`, load forecast for D present (commit
+  c573d2b). No trigger arrived inside the 8 h window: the first run of the day started at
+  10:52 Berlin, after 10:15, and so forecast at once.
+- Delays (public run list): all 12 cron entries of D12.4 fired on 29 Nov, but between
+  09:47 and 17:33 Berlin, 7 h 30 – 9 h 19 after their cron times when matched in order;
+  on 30 Nov the first seven came 8 h 35 – 11 h 23 late. Before 29 Nov the delays were
+  0–3 h. The cause is not known.
+- Change (D12.5): one trigger every 2 h (`17 */2 * * *`) instead of a band before 10:15;
+  `scripts/gate.py` unchanged (window 8 h, at most 2 hand-overs).
+- Tests: two new replay tests in `tests/test_gate.py`. They read the cron list from the
+  workflow and run constant delays of 0–12 h (10 min steps) and the delays seen on 29–30
+  Nov: every morning on time, no chain longer than 8 h 10 min. The same test fails for
+  the D12.4 list at every delay of 8 h or more. 10 gate tests, 33 tests in total pass;
+  ruff clean.
+- Track record, 30 Nov: CRPS M4 16.11, M1 13.59, M0 21.36 €/MWh; 80 % coverage 95 %,
+  100 %, 100 %.
+

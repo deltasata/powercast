@@ -429,3 +429,32 @@ choice; evidence; later decisions that depend on it.
   about 11:30, that day needs the local fallback. To be checked in the track record
   (`runner`, `late`).
 - **Affects:** `scripts/gate.py`, `.github/workflows/daily.yml`, README.
+
+### D12.5 Spreading the triggers over the day
+- **Question:** after D12.4 moved all 12 triggers into 01:17–07:53 UTC, GitHub started
+  them 7.5–11.4 h late on 29 and 30 Nov (0–3 h before), so the whole band fell after
+  10:15 Berlin. On 30 Nov the first run came at 10:52 Berlin and forecast at 10:54, an hour
+  before the auction, by luck. How to place the triggers when the delay is unknown and can
+  change from day to day?
+- **Options:**
+  - A. Keep D12.4 and rely on the local fallback: no change; with a delay of 8 h or more
+    the job misses every morning.
+  - B. Move the band earlier by the delay seen (about 9 h): works only while the delay
+    stays the same; it changed from 0–3 h to 7.5–11 h within a day.
+  - C. Spread the triggers evenly, one every 2 h (`17 */2 * * *`), keep W = 8 h: for any
+    delay that is roughly the same within a day, about four triggers fall inside the
+    window; runner busy at most about 8 h 10 min a day, as in D12.4.
+  - D. Back to D12.3 (endless chain): on time whatever the delay, but a runner busy 24 h a
+    day, which D12.4 set aside.
+- **Chosen:** C. It does not need the delay to be known, and it keeps the D12.4 limit on
+  runner time.
+- **Evidence:** start times of all 19 scheduled runs from 29 Nov 08:47 to 30 Nov 16:16 UTC
+  (public API); matched to the cron times in order, the delays were 7 h 30 – 9 h 19 on
+  29 Nov and 8 h 35 – 11 h 23 on 30 Nov (the matching is not unique). Replay tests
+  (`tests/test_gate.py`): with the new cron list, every constant delay from 0 to 12 h in
+  10 min steps, and the observed delays, give an on-time forecast every morning, with no
+  chain longer than 8 h 10 min; with the D12.4 list, every delay of 8 h or more is late.
+- **Risks:** a day on which GitHub starts no trigger between 02:15 and about 11:30 Berlin
+  still needs the local fallback; delays that change strongly within one day are not
+  covered by the test.
+- **Affects:** `.github/workflows/daily.yml`, `tests/test_gate.py`, README.
