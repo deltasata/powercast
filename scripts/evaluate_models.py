@@ -74,6 +74,7 @@ def main() -> None:
     p.add_argument("--snapshot", required=True)
     p.add_argument("--period", choices=list(PERIODS), required=True)
     p.add_argument("--forecast", action="append", required=True, help="NAME=path.npz")
+    p.add_argument("--tag", default="", help="suffix of the output names, e.g. _post")
     a = p.parse_args()
     t = dataset.load(a.snapshot)
     days = pd.date_range(*PERIODS[a.period])
@@ -94,7 +95,7 @@ def main() -> None:
         s["mtu_min"] = m["mtu_min"].to_numpy()
         per_model[name] = s
         slot_q[name] = q
-        out = DATA_DIR / "scores" / a.period
+        out = DATA_DIR / "scores" / f"{a.period}{a.tag}"
         out.mkdir(parents=True, exist_ok=True)
         s.to_parquet(out / f"{name}.parquet")
 
@@ -131,7 +132,7 @@ def main() -> None:
         report["dm"][seg] = mat
     dest = RESULTS_DIR / "evaluation"
     dest.mkdir(parents=True, exist_ok=True)
-    (dest / f"{a.period}.json").write_text(json.dumps(report, indent=1))
+    (dest / f"{a.period}{a.tag}.json").write_text(json.dumps(report, indent=1))
     for n in names:
         r = report["models"][n]["all"]
         print(f"{n:12s} CRPS {r['crps']['mean']:.3f} [{r['crps']['ci95'][0]:.3f}, "

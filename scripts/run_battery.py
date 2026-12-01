@@ -51,6 +51,7 @@ def main() -> None:
     p.add_argument("--snapshot", required=True)
     p.add_argument("--period", choices=list(PERIODS), required=True)
     p.add_argument("--forecast", action="append", required=True, help="NAME=path.npz")
+    p.add_argument("--tag", default="", help="suffix of the output names, e.g. _post")
     p.add_argument("--baseline", default="M0")
     a = p.parse_args()
     t = dataset.load(a.snapshot)
@@ -71,7 +72,7 @@ def main() -> None:
         print(name, f"{profits[name].mean() * DAYS_PER_YEAR:.0f} EUR/MW/yr", flush=True)
 
     df = pd.DataFrame(profits)
-    out = DATA_DIR / "scores" / a.period
+    out = DATA_DIR / "scores" / f"{a.period}{a.tag}"
     out.mkdir(parents=True, exist_ok=True)
     df.to_parquet(out / "battery.parquet")
 
@@ -95,7 +96,7 @@ def main() -> None:
         report["segments"][seg] = r
     dest = RESULTS_DIR / "battery"
     dest.mkdir(parents=True, exist_ok=True)
-    (dest / f"{a.period}.json").write_text(json.dumps(report, indent=1))
+    (dest / f"{a.period}{a.tag}.json").write_text(json.dumps(report, indent=1))
     for n, v in report["segments"]["all"]["profit"].items():
         print(f"{n:10s} {v['mean']:9.0f} [{v['ci95'][0]:9.0f}, {v['ci95'][1]:9.0f}] EUR/MW/yr")
 

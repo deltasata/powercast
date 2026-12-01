@@ -458,3 +458,25 @@ choice; evidence; later decisions that depend on it.
   still needs the local fallback; delays that change strongly within one day are not
   covered by the test.
 - **Affects:** `.github/workflows/daily.yml`, `tests/test_gate.py`, README.
+
+### D10.3 Combined and recalibrated forecasts (second look, 1 Dec 2026)
+- **Question:** does an equal-weight quantile average of several models (C*), or a
+  rolling recalibration of the forecast CDF (R-), give a better published forecast than
+  M4? Asked after the test period had been scored.
+- **Options:**
+  - A. Keep M4: best single model on test; 80 % interval holds 78.3 %.
+  - B. Combination C*, chosen on validation among 26 subsets: 3 % better than the best
+    single model on validation.
+  - C. Recalibrated forecast (R-C* or R-M4): calibrated by construction on past days.
+- **Rule (plan section 9, fixed before these forecasts were made):** C* chosen on
+  validation; R- kept for it only if it lowers the validation CRPS (it did not, so the
+  candidate is C*); the published forecast changes only if the candidate beats M4 on
+  test (Holm-corrected one-sided DM p < 0.05).
+- **Chosen:** A. C* = M3-normal + M3-JSU + M4 is worse than M4 on test (15.94 vs 15.42,
+  difference 0.52 [0.15, 0.93] €/MWh), mainly in the gas crisis.
+- **Evidence:** `results/postprocess/validation.json`, `results/evaluation/test_post.json`,
+  `results/postprocess/test_tests.json`, `results/battery/test_post.json`.
+- **Open:** R-M4 has the same CRPS as M4 (difference −0.006 [−0.065, 0.046]) and an 80 %
+  interval that holds 80.1 % [79.1, 81.1] of the prices. Publishing R-M4 instead of M4
+  would be a choice made after seeing test results, outside the plan's rule; not done.
+- **Affects:** nothing in the daily job; README results.

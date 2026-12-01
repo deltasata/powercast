@@ -247,6 +247,26 @@ whole quarter-hour period R3 it is 6 %, about the same, so the change of market 
 explain the smaller lead, but partial memorisation of earlier prices cannot be ruled
 out.
 
+**Combining and recalibrating: a second look.** Two ideas were tried after the test
+period had been scored, with every choice fixed in advance on validation
+([plan, section 9](docs/EVALUATION_PLAN.md)). Their test scores are a second look at
+the test period.
+
+- *Averaging several models' quantiles* (C*: the two networks and Chronos-2, the best of
+  26 combinations on validation, 3 % better than the best single model there) is
+  **worse** than Chronos-2 alone on the test period: 15.94 [14.37, 17.45] vs 15.42 €/MWh,
+  a difference of 0.52 [0.15, 0.93]. It loses in the gas crisis, where the networks are
+  weak, and is level after it.
+- *Recalibration* (each day, the forecast's quantile levels are remapped so that the
+  past 365 days' real prices would have been calibrated) makes every model's 80 %
+  interval hold 79–80 % of the prices. For Chronos-2 it leaves the CRPS unchanged
+  (difference −0.006 [−0.065, 0.046] €/MWh) and brings the 80 % coverage from 78.3 % to
+  80.1 % [79.1, 81.1]. On validation it raised the CRPS slightly, so by the rule fixed in
+  advance it was not chosen.
+
+The published forecast therefore stays Chronos-2 (D10.3); neither idea changes the
+battery profit measurably.
+
 ## What did not work, and limits
 
 - **The neural network's tails explode.** Prices are modelled after the transform
@@ -258,7 +278,10 @@ out.
   beat LEAR clearly (p < 0.001); on 2021–2026 it does not. Choosing among models on two
   calm years did not predict their ranking in a crisis.
 - **LightGBM is overconfident.** Quantile models fitted separately per level give
-  intervals that are much too narrow; no recalibration was planned, so none was added.
+  intervals that are much too narrow (80 % interval: 66 %). Recalibration, added later as
+  a second look, brings it to 79 % and lowers its CRPS from 19.44 to 19.03 €/MWh.
+- **Combining models did not help.** The combination that was best on validation
+  lost to Chronos-2 alone on the test period, as the network's validation advantage did.
 - **Wind and solar forecasts for the target day are not usable.** They are published
   around 18:00 on the day before, after the auction, so the models see them only up to
   the day before. Published benchmarks that use them are not comparable.
@@ -324,6 +347,13 @@ python scripts/run_battery.py     --snapshot $S --period test --forecast M0=... 
 python scripts/robustness.py      --snapshot $S
 python scripts/make_figures.py --period test
 python scripts/report.py --period test
+# second look (plan section 9): combination and recalibration
+python scripts/postprocess.py make --snapshot $S
+# each new forecast as NAME=data/forecasts/post/NAME_2021-01-01_2026-10-31.npz,
+# for example Cstar, R-Cstar, R-M4, and the original M4 for comparison
+python scripts/evaluate_models.py --snapshot $S --period test --tag _post --forecast M4=... --forecast Cstar=...
+python scripts/run_battery.py     --snapshot $S --period test --tag _post --forecast M0=... --forecast Cstar=...
+python scripts/postprocess.py tests --snapshot $S
 ```
 
 The exact commands, run times and outputs of every step are in `docs/LOG.md`.

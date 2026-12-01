@@ -656,3 +656,58 @@ validation`. CRPS [95 % block-bootstrap interval], €/MWh:
 - Track record, 30 Nov: CRPS M4 16.11, M1 13.59, M0 21.36 €/MWh; 80 % coverage 95 %,
   100 %, 100 %.
 
+
+## Daily run: first day with triggers every 2 h (1 Dec 2026)
+
+- Forecast for 2 Dec: made by GitHub Actions, started 10:16:18, written 10:18:10, not
+  late, `runner: github-actions`, load forecast for D present (commit 9c804fb). Caches
+  restored (weights 5 s, data 2 s); forecast step 1 min 55 s.
+- Runs (public API): between the push of D12.5 (30 Nov, about 18:15 Berlin) and 1 Dec
+  18:00, GitHub started one scheduled run, at 09:34 Berlin. It waited 41 min, then made
+  the forecast; no hand-over. About 12 triggers were due in that time; which cron time the
+  09:34 run belongs to is not known.
+- On the day after each of the last two schedule changes, GitHub's scheduled runs
+  behaved unusually: 7.5–11 h late on 29–30 Nov, one run of about 12 on 1 Dec. The cause
+  is not known; more days are needed before changing D12.5 again. Option D of D12.5 (an
+  endless chain) is the only one that does not depend on GitHub's scheduler.
+- Track record, 1 Dec: CRPS M4 13.53, M1 17.54, M0 24.82 €/MWh; 80 % coverage 97 %,
+  97 %, 98 %. Seven live days of M1 and M4 (25 Nov – 1 Dec): mean daily CRPS M1
+  16.6 ± 1.9, M4 18.8 ± 3.2 €/MWh (standard error of the daily mean); M4 − M1 =
+  +2.2 ± 2.7. Too few days to compare.
+
+## Combination and recalibration, second look at the test period (1 Dec 2026)
+
+- Plan first: section 9 of `docs/EVALUATION_PLAN.md` (commit 3d2b32f) fixed the method,
+  the choice rules (validation only) and the three planned tests before any of these
+  forecasts was made. New code: `src/powercast/postprocess.py` (quantile averaging;
+  rolling recalibration on the past 365 days, at least 180), 7 unit tests in
+  `tests/test_postprocess.py`; `scripts/postprocess.py`; option `--tag` in
+  `evaluate_models.py` and `run_battery.py` so the step-10 results are not overwritten.
+- Commands: `python scripts/postprocess.py make --snapshot 2026-11-23` (1 min 17 s,
+  `logs/postprocess_make.log`); `python scripts/evaluate_models.py --snapshot 2026-11-23
+  --period test --tag _post ...` (arguments in `logs/post_test_args.txt`; 1 h 52 min) and
+  `python scripts/run_battery.py ... --tag _post` (1 h 10 min), `logs/post_test.log`;
+  `python scripts/postprocess.py tests --snapshot 2026-11-23`.
+- Validation (2019–2020, slot level; single-model CRPS within 0.002 of step 10, the
+  difference being the 23/25-hour days): best of 26 subsets C* = M3-normal + M3-JSU + M4,
+  CRPS 4.171 (best single model 4.307); C-all 4.19. Recalibration on 2019-06-30 –
+  2020-12-31 brought every 80 % coverage to 78–81 % but raised the CRPS slightly for all
+  forecasts except M2 (M4 4.178 → 4.197; C* 3.982 → 3.984), so the candidate is C*.
+- Test (second look), CRPS €/MWh [95 % interval], 80 % coverage:
+  M4 15.42 [14.05, 16.75], 78.3 %; C* 15.94 [14.37, 17.45], 83.8 %; C-all 16.05, 82.3 %;
+  R-M4 15.42 [14.05, 16.75], 80.1 % [79.1, 81.1]; R-C* 15.68, 80.0 %; R-M1 17.54, 79.1 %;
+  R-M2 19.03, 79.3 %; R-M3-normal 17.01, 79.9 %; R-M3-JSU 17.14, 79.9 %.
+- Planned tests (one-sided DM, Holm over three; `results/postprocess/test_tests.json`):
+  C* vs M4: C* worse by 0.52 [0.15, 0.93] €/MWh, p = 1 (the reverse direction p < 0.001);
+  R-M4 vs M4: −0.006 [−0.065, 0.046], p = 0.41, Holm 0.82, no difference;
+  R-C* vs C*: −0.26 [−0.49, −0.06], p = 0.004, Holm 0.012.
+- By period, C* loses to M4 in R0 (6.15 vs 5.90) and in the gas crisis R1 (28.28 vs
+  25.59, p < 0.001) and is slightly ahead in R2 (12.40 vs 12.55, p = 0.07) and R3 (15.75
+  vs 16.03, p = 0.09): the networks' weakness in the crisis carries into the average.
+- Battery (€/MW/yr above M4, 14-day blocks): C* +168 [−183, +488], R-C* +233 [−112,
+  +557], R-M4 −48 [−120, +23]; none different from zero.
+- Outcome under the plan: the candidate C* does not beat M4, so the daily job is
+  unchanged (D10.3). Negative result for the combination; the recalibration gives
+  calibrated intervals for every model at no cost in CRPS for M4 and with lower CRPS for
+  M2 and both networks on the test period, although it did not lower the CRPS on
+  validation.
