@@ -184,6 +184,53 @@ prices are never removed.
 - Uniejewski, Weron, Ziel (2018), IEEE Trans. Power Systems 33, 2219 (variance-stabilising
   transforms).
 - Ziel, Weron (2018), Energy Economics 70, 396 (multivariate Diebold–Mariano test).
+- Lichtendahl, Grushka-Cockayne, Winkler (2013), Management Science 59, 1594 (averaging
+  quantiles).
+- Kuleshov, Fenner, Ermon (2018), Proc. ICML, PMLR 80, 2796 (recalibration of regression
+  forecasts).
+
+## 9. Addendum: combination and recalibration (added 1 Dec 2026)
+
+Written on 1 Dec 2026, **after** the test period was scored (24 Nov 2026) and before any
+forecast of this section was made or scored. Both ideas were suggested partly by the
+test results (Chronos-2's 80 % interval holding 78.3 %; in the live days LEAR-QRA and
+Chronos-2 win on different days). Their test scores are therefore a **second look** at
+the test period and are reported as such; every choice below is fixed here or made on
+the validation period only.
+
+- **Forecasts used:** the saved slot quantiles (days × 24 × 99) of M1, M2, M3-normal,
+  M3-JSU and M4, validation (2019–2020) and test (2021-01-01 – 2026-10-31) files, made
+  by the methods frozen in sections 3–4. Each is clipped to the price limits (change
+  record, 24 Nov) and sorted before use. All post-processing acts on slot quantiles;
+  from 1 Oct 2025 the common quarter-hour layer is applied afterwards, as for every
+  model.
+- **Combination (idea 1):** equal-weight quantile averaging, i.e. the average of the
+  members' quantiles at each level (Lichtendahl et al. 2013). Candidates: every subset of
+  at least two of the five forecasts above (26 subsets). **C\*** is the subset with the
+  lowest CRPS on the whole validation period; if several are within 0.001 €/MWh, the one
+  with fewest members. **C-all** (all five) is reported as a reference that involves no
+  selection.
+- **Recalibration (idea 2),** after Kuleshov et al. (2018). The forecast CDF F of a
+  slot is piecewise linear between the 99 quantiles and continued linearly beyond τ =
+  0.01 and 0.99 with the slope of the outermost pair of native-or-common levels (0.01–0.05
+  and 0.95–0.99), cut to [0, 1]. For delivery day D: u_i = F(y) for every slot of the
+  delivery days D−365 … D−1 (their prices are known at the issue time on D−1), pooled
+  over the 24 slots; the recalibrated quantile at level τ is F⁻¹(u_(τ)), with u_(τ) the
+  empirical τ-quantile of these u_i. With fewer than 180 past days the forecast is left
+  unchanged. History: the same forecast's validation file followed by its test file.
+  The prefix **R-** marks a recalibrated forecast.
+- **Choice of recalibration:** R- is applied to every forecast above and to C\* and
+  reported. For the candidate below it is kept only if it lowers the CRPS on the
+  validation days that have 180 days of history (2019-06-30 – 2020-12-31).
+- **Candidate:** the better of C\* and R-C\* by the rule above. Nothing else is chosen.
+- **Test (second look):** scores, coverage, PIT, regimes and bootstrap intervals as in
+  sections 5–6 for C\*, C-all, R-C\* and R- of every model. Three planned one-sided
+  Diebold–Mariano tests, Holm-corrected over the three: C\* vs M4, R-M4 vs M4, R-C\* vs
+  C\*. Battery profit (section 7) for C\*, R-C\* and R-M4.
+- **Daily job:** the published forecast (now M4) is replaced by the candidate only if
+  the candidate beats M4 on the test period (Holm-corrected p < 0.05). M4 is then still
+  run and reported alongside. If the candidate needs a model the daily job does not run
+  yet, adding it is a separate, recorded decision.
 
 ## Change record
 
@@ -194,3 +241,4 @@ prices are never removed.
 | 2026-11-23 | 1 | reference "D3.3" → "D3.4" | numbering typo |
 | 2026-11-23 | 4, M2 | search space also includes the feature fraction {0.5, 0.8, 1.0} and L2 penalty {0, 1, 10} | two standard LightGBM regularisers; added before any tuning result existed; still 30 configurations |
 | 2026-11-24 | 1, 5 | all quantiles of every model are clipped to the SDAC price limits (−500 €/MWh; maximum 3 000, 4 000 from 10 May 2022) before scoring, in the battery and in the daily run | the M3 test forecasts contained non-finite values (25 quantiles of the JSU ensemble) because the inverse transform sinh grows exponentially in the tails, so they could not be scored; found by a finiteness check of the forecast files **after the test forecasts were made and before any test score was computed**. Clipping uses only limits fixed in advance and never raises the pinball loss. Validation scores with clipping: unchanged except M3-JSU 4.325 → 4.324, so no validation choice changes (D10.1) |
+| 2026-12-01 | 9 (new), 8 | addendum: combination of forecasts and recalibration, fixed before any of these forecasts was made; references added | second look after the test period, requested on 1 Dec 2026; see section 9 |
