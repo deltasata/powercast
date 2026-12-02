@@ -677,7 +677,7 @@ validation`. CRPS [95 % block-bootstrap interval], €/MWh:
 
 ## Combination and recalibration, second look at the test period (1 Dec 2026)
 
-- Plan first: section 9 of `docs/EVALUATION_PLAN.md` (commit 3d2b32f) fixed the method,
+- Plan first: section 9 of `docs/EVALUATION_PLAN.md` (commit 10d04e9) fixed the method,
   the choice rules (validation only) and the three planned tests before any of these
   forecasts was made. New code: `src/powercast/postprocess.py` (quantile averaging;
   rolling recalibration on the past 365 days, at least 180), 7 unit tests in
@@ -711,3 +711,29 @@ validation`. CRPS [95 % block-bootstrap interval], €/MWh:
   calibrated intervals for every model at no cost in CRPS for M4 and with lower CRPS for
   M2 and both networks on the test period, although it did not lower the CRPS on
   validation.
+
+## Recalibrated Chronos-2 runs alongside in the daily job (2 Dec 2026)
+
+- Pushed the plan addendum and the second-look results (10d04e9, 30cc24c; their
+  identifiers changed when they were rebased onto the 3 Dec forecast).
+- Decision (D10.4): R-M4 runs every day next to M0, M1 and M4 and is scored in the track
+  record; the published forecast stays M4.
+- Starting history: `python scripts/postprocess.py seed --snapshot 2026-11-23` writes
+  `config/seed/m4_pit.parquet`, u = F(y) of M4 on the last 365 test days (1 Nov 2025 –
+  31 Oct 2026, 8 760 values). Check: recalibrating 31 Oct 2026 from it reproduces the
+  saved R-M4 test forecast to 1.5 × 10⁻⁵ €/MWh (float32 storage).
+- `scripts/daily_forecast.py`: a model with `"recalibrate": "M4"` in `config/live.json`
+  takes u of the past 365 days from the seed file and from the live files, which now
+  store M4's slot quantiles (`slot_M4`); only prices public at the issue time are used.
+  No live days of November 2026 before 3 Dec have `slot_M4`, so the history has a gap
+  from 1 Nov to the first live day (334 of 365 days on 2 Dec; 180 needed).
+- Test: backfills of 2 and 3 Dec into a scratch folder. Both ran with 334 days of
+  history, the second using the first one's stored slot quantiles; M4 for 3 Dec equals
+  the forecast GitHub published to 1.5 × 10⁻⁴ €/MWh; R-M4 changes the median by 0.8
+  €/MWh on average and widens the 80 % interval from 111.6 to 113.2 €/MWh. New unit test:
+  the one-day recalibration equals the rolling one (8 tests in `tests/test_postprocess.py`;
+  41 in total pass; ruff clean).
+- 3 Dec 2026 is an extreme day: mean price 558 €/MWh, maximum 994 (SMARD and
+  Energy-Charts agree), against 218 and 238 on 1 and 2 Dec. M4's median for it averaged
+  280 €/MWh; in the backfill, its 80 % interval held 40 % of the prices.
+

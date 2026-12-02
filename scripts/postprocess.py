@@ -7,6 +7,8 @@
     python scripts/postprocess.py tests --snapshot 2026-11-23
         after `evaluate_models.py --period test --tag _post`: the three planned
         Diebold-Mariano tests with Holm correction -> results/postprocess/test_tests.json
+    python scripts/postprocess.py seed  --snapshot 2026-11-23
+        the starting history of R-M4 in the daily job -> config/seed/m4_pit.parquet
 """
 
 from __future__ import annotations
@@ -20,7 +22,7 @@ import pandas as pd
 
 from powercast import dataset, evaluate, scores, stats
 from powercast import postprocess as pp
-from powercast.config import DATA_DIR, RESULTS_DIR
+from powercast.config import DATA_DIR, RESULTS_DIR, ROOT
 
 F = DATA_DIR / "forecasts"
 FILES = {  # the forecast files scored in steps 10 (validation and test)
@@ -33,6 +35,7 @@ FILES = {  # the forecast files scored in steps 10 (validation and test)
 VAL, TEST = ("2019-01-01", "2020-12-31"), ("2021-01-01", "2026-10-31")
 OUT = F / "post"
 RES = RESULTS_DIR / "postprocess"
+SEED = ROOT / "config" / "seed"
 
 
 def load_all() -> tuple[pd.DatetimeIndex, dict[str, np.ndarray]]:
@@ -140,12 +143,34 @@ def tests(snapshot: str) -> None:
     (RES / "test_tests.json").write_text(json.dumps(out, indent=1))
 
 
+def seed(snapshot: str) -> None:
+    """u = F(y) of M4 on the last 365 test days, the starting history of R-M4 in the
+    daily job (config/seed/m4_pit.parquet); checks that recalibrating with it reproduces
+    the saved R-M4 test forecast of the last test day."""
+    t = dataset.load(snapshot)
+    days, fc = load_all()
+    y = dataset.to_slots(t["prices"]["price"]).reindex(days).to_numpy()
+    k = pp.WINDOW_DAYS + 1                     # one more day, for the check below
+    u = pp.pit_table(fc["M4"][-k:], y[-k:])
+    df = pd.DataFrame(u[1:], index=days[-pp.WINDOW_DAYS:], columns=[str(h) for h in range(24)])
+    df.index.name = "day"
+    dest = SEED / "m4_pit.parquet"
+    df.to_parquet(dest)
+    # check: the same history gives the saved R-M4 forecast of the last test day
+    q_new, used = pp.recalibrate_day(fc["M4"][-1], u[:-1])
+    d, saved = evaluate.load_forecast(OUT / f"R-M4_{TEST[0]}_{TEST[1]}.npz")
+    q_new = pp.prepare(days[-1:], q_new[None])[0]
+    print(f"{dest}: {len(df)} days, {np.isfinite(df.to_numpy()).sum()} values; check on "
+          f"{days[-1].date()} ({used} days): max |diff| "
+          f"{np.abs(q_new - saved[-1]).max():.2e} EUR/MWh")
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("stage", choices=["make", "tests"])
+    ap.add_argument("stage", choices=["make", "tests", "seed"])
     ap.add_argument("--snapshot", required=True)
     a = ap.parse_args()
-    (make if a.stage == "make" else tests)(a.snapshot)
+    {"make": make, "tests": tests, "seed": seed}[a.stage](a.snapshot)
 
 
 if __name__ == "__main__":

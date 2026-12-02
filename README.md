@@ -49,7 +49,8 @@ hour before October 2025, a quarter-hour since) of D it gives the quantiles of t
 at the 99 levels τ = 0.01, 0.02, …, 0.99 (all 99 in the `.npz` files; the `.csv` files
 show nine of them).
 The published forecast is that of Chronos-2 (M4), the best model on the test period;
-the naive forecast (M0) and LEAR-QRA (M1) run alongside for comparison.
+the naive forecast (M0), LEAR-QRA (M1) and, from 3 Dec 2026, the recalibrated
+Chronos-2 (R-M4) run alongside for comparison.
 A new forecast is published every morning by a scheduled GitHub Actions job
 (`.github/workflows/daily.yml`) in [`forecasts/live/`](forecasts/live/), together with
 the running score of all past live forecasts against the real prices (`track_record.csv`).
@@ -265,7 +266,8 @@ the test period.
   advance it was not chosen.
 
 The published forecast therefore stays Chronos-2 (D10.3); neither idea changes the
-battery profit measurably.
+battery profit measurably. From 3 Dec 2026 the recalibrated Chronos-2 (R-M4) runs
+alongside in the daily job and is scored in the track record (D10.4).
 
 ## What did not work, and limits
 

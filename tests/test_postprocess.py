@@ -81,3 +81,17 @@ def test_recalibration_leaves_a_calibrated_forecast_almost_unchanged():
     q = normal_q(0.0, 1.0, (n, 24)).copy()
     r, _ = pp.recalibrate(days, q, y)
     assert np.abs(r[-1] - q[-1])[:, 9:90].max() < 0.1
+
+
+def test_one_day_recalibration_matches_the_rolling_one():
+    """The daily job recalibrates one day from stored u values; this must equal the
+    backtest's rolling recalibration of that day."""
+    rng = np.random.default_rng(3)
+    n = 300
+    days = pd.date_range("2021-01-01", periods=n)
+    y = rng.normal(0.5, 1.5, size=(n, 24))
+    q = normal_q(0.0, 1.0, (n, 24)).copy()
+    r, _ = pp.recalibrate(days, q, y)
+    u = pp.pit_table(q, y)
+    one, used = pp.recalibrate_day(q[-1], u[-1 - pp.WINDOW_DAYS:-1])
+    assert used == n - 1 and np.allclose(one, r[-1])

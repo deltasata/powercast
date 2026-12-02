@@ -1,8 +1,20 @@
 {
   "models": {
-    "M0": {"window": 364},
-    "M1": {"window": 364},
-    "M4": {"variant": "covariates"}
+    "M0": {
+      "window": 364
+    },
+    "M1": {
+      "window": 364
+    },
+    "M4": {
+      "variant": "covariates"
+    },
+    "R-M4": {
+      "recalibrate": "M4",
+      "seed": "config/seed/m4_pit.parquet",
+      "window": 365,
+      "min_days": 180
+    }
   },
   "primary": "M4"
 }

@@ -11,6 +11,11 @@ Usage (run each morning, e.g. by .github/workflows/daily.yml):
 4. Write forecasts/live/<D>.csv (selected quantiles) and <D>.npz (all 99 levels), then
    score every earlier live forecast whose prices are known: forecasts/live/track_record.csv.
 
+A model with "recalibrate": "<source>" in config/live.json (R-M4) is the source forecast
+recalibrated on its errors of the past 365 days (evaluation plan, section 9): the
+backtest values in its "seed" file, then the live days, whose slot quantiles are kept in
+the .npz as slot_<source>. It is scored alongside; the published forecast is "primary".
+
 A run after 12:00 Berlin is marked late=true in the output and in the track record.
 """
 
@@ -27,6 +32,7 @@ import pandas as pd
 from joblib import Parallel, delayed
 
 from powercast import dataset, evaluate, features, nopeek, scores
+from powercast import postprocess as pp
 from powercast.config import MARKET_TZ, RAW_DIR, ROOT
 from powercast.data import build, energycharts, smard, update
 from powercast.models import lear, naive
@@ -174,6 +180,28 @@ def forecast_m4(tb, day, cfg):
     return model.forecast(P, ex, pd.DatetimeIndex([day]))[0]
 
 
+def pit_history(out: Path, tb, day, source: str, seed: Path, window: int) -> np.ndarray:
+    """u = F(y) of the forecast ``source`` on the delivery days D−window … D−1 (evaluation
+    plan, section 9): from the backtest (``seed``) and from the live files that store the
+    slot quantiles (``slot_<source>``). Only prices public at the issue time are used."""
+    days = pd.date_range(day - pd.Timedelta(days=window), day - pd.Timedelta(days=1))
+    hist = pd.DataFrame(np.nan, index=days, columns=range(24))
+    if seed.exists():
+        s = pd.read_parquet(seed)
+        s.index = pd.DatetimeIndex(s.index)
+        s = s.loc[s.index.isin(days)]
+        hist.loc[s.index] = s.to_numpy()
+    slots = dataset.to_slots(tb["prices"]["price"])
+    for f in sorted(out.glob("20*.npz")):
+        z = np.load(f, allow_pickle=False)
+        d = pd.Timestamp(json.loads(str(z["meta"]))["delivery_day"])
+        if f"slot_{source}" not in z.files or d not in hist.index or d not in slots.index:
+            continue
+        q = pp.prepare(pd.DatetimeIndex([d]), z[f"slot_{source}"][None])[0]
+        hist.loc[d] = pp.cdf(slots.loc[d].to_numpy(float), q)
+    return hist.to_numpy(float)
+
+
 def score_track(out: Path, prices: pd.DataFrame) -> pd.DataFrame:
     rows = []
     known_until = prices["price"].last_valid_index()
@@ -240,6 +268,17 @@ def main() -> None:
         slot_q["M1"] = forecast_m1(tb, day, cfg["models"]["M1"], state)
     if "M4" in cfg["models"]:
         slot_q["M4"] = forecast_m4(tb, day, cfg["models"]["M4"])
+    # recalibrated forecasts (plan section 9), e.g. R-M4 from M4 and its past errors
+    recal, keep_slots = {}, set()
+    for name, c in cfg["models"].items():
+        if "recalibrate" not in c:
+            continue
+        src = c["recalibrate"]
+        u = pit_history(out, tb, day, src, ROOT / c["seed"], c.get("window", pp.WINDOW_DAYS))
+        q_src = pp.prepare(pd.DatetimeIndex([day]), slot_q[src][None])[0]
+        slot_q[name], used = pp.recalibrate_day(q_src, u, c.get("min_days", pp.MIN_DAYS))
+        recal[name] = {"source": src, "days_used": used}
+        keep_slots.add(src)
 
     # MTUs of the delivery day (quarter-hours), mapped to slots, then the common layer
     start = day.tz_localize(MARKET_TZ).tz_convert("UTC")
@@ -261,11 +300,11 @@ def main() -> None:
             "late": bool(late), "backfill": bool(a.day),
             "runner": "github-actions" if os.environ.get("GITHUB_ACTIONS") else "local",
             "load_forecast_from_last_week": bool(filled), "models": list(mtu_q),
-            "primary": cfg["primary"],
+            "primary": cfg["primary"], "recalibration": recal,
             "information_set": f"published by {nopeek.issue_time(day).isoformat()}"}
     np.savez_compressed(out / f"{day.date()}.npz", meta=np.array(json.dumps(meta)),
                         mtu_start_utc=np.asarray(idx.tz_convert(None).astype("datetime64[s]")),
-                        **mtu_q)
+                        **mtu_q, **{f"slot_{n}": slot_q[n] for n in keep_slots})
     j = [list(scores.TAUS).index(t) for t in [round(x, 2) for x in SHOW]]
     table = pd.DataFrame({"start_utc": idx.strftime("%Y-%m-%dT%H:%MZ"),
                           "start_berlin": loc.strftime("%Y-%m-%d %H:%M")})

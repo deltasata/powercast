@@ -73,15 +73,26 @@ def recalibrate(days: pd.DatetimeIndex, q: np.ndarray, y: np.ndarray, window: in
     if not (days[1:] - days[:-1] == pd.Timedelta(days=1)).all():
         raise ValueError("days must be consecutive")
     n = len(days)
-    u = cdf(y.reshape(-1), q.reshape(-1, q.shape[-1])).reshape(n, -1)
-    has = np.isfinite(u).any(axis=1)
+    u = pit_table(q, y)
     out, changed = q.copy(), np.zeros(n, bool)
     for d in range(n):
-        lo = max(0, d - window)
-        if has[lo:d].sum() < min_days:
-            continue
-        pool = u[lo:d][np.isfinite(u[lo:d])]
-        lev = np.quantile(pool, TAUS)
-        out[d] = inverse(lev, q[d])
-        changed[d] = True
+        out[d], used = recalibrate_day(q[d], u[max(0, d - window):d], min_days)
+        changed[d] = used >= min_days
     return out, changed
+
+
+def pit_table(q: np.ndarray, y: np.ndarray) -> np.ndarray:
+    """u = F(y) for slot quantiles q (days, 24, 99) and slot prices y (days, 24)."""
+    return cdf(y.reshape(-1), q.reshape(-1, q.shape[-1])).reshape(y.shape)
+
+
+def recalibrate_day(q_day: np.ndarray, u_hist: np.ndarray,
+                    min_days: int = MIN_DAYS) -> tuple[np.ndarray, int]:
+    """Recalibrate one day's sorted slot quantiles (24, 99) with the u values of the past
+    days u_hist (days, 24); unchanged if fewer than ``min_days`` days have a value.
+    Returns the quantiles and the number of past days used."""
+    used = int(np.isfinite(u_hist).any(axis=1).sum()) if len(u_hist) else 0
+    if used < min_days:
+        return q_day.copy(), used
+    pool = u_hist[np.isfinite(u_hist)]
+    return inverse(np.quantile(pool, TAUS), q_day), used

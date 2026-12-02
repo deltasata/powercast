@@ -480,3 +480,17 @@ choice; evidence; later decisions that depend on it.
   interval that holds 80.1 % [79.1, 81.1] of the prices. Publishing R-M4 instead of M4
   would be a choice made after seeing test results, outside the plan's rule; not done.
 - **Affects:** nothing in the daily job; README results.
+
+### D10.4 Recalibrated Chronos-2 alongside in the daily job
+- **Question:** R-M4 had the same test CRPS as M4 and calibrated intervals (D10.3), but
+  the plan's rule did not choose it. Use it live?
+- **Options:**
+  - A. Nothing: no live evidence either way.
+  - B. Publish R-M4 instead of M4: a choice made after seeing test results.
+  - C. Run R-M4 alongside, scored in the track record; the published forecast stays M4.
+- **Chosen:** C (requested on 2 Dec 2026). Whether to publish R-M4 is decided later
+  from the live track record (coverage and CRPS with error bars), once enough days exist.
+- **Evidence:** D10.3; `results/evaluation/test_post.json`.
+- **Affects:** `config/live.json`, `config/seed/m4_pit.parquet`,
+  `scripts/daily_forecast.py`, the track record.
+
