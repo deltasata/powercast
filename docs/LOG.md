@@ -737,3 +737,39 @@ validation`. CRPS [95 % block-bootstrap interval], €/MWh:
   Energy-Charts agree), against 218 and 238 on 1 and 2 Dec. M4's median for it averaged
   280 €/MWh; in the backfill, its 80 % interval held 40 % of the prices.
 
+
+## Daily run: first day with R-M4 (3 Dec 2026)
+
+- Forecast for 3 Dec: made by GitHub Actions on 2 Dec, started 10:16:00, written
+  10:17:08, not late (commit ad98b49).
+- Forecast for 4 Dec, the first with R-M4: made by GitHub Actions, run created 11:17:46
+  Berlin, forecast started 11:19:00, written 11:20:10, not late, `runner:
+  github-actions`, load forecast for D present (commit db9ed3e). Models M0, M1, M4, R-M4;
+  recalibration `{"R-M4": {"source": "M4", "days_used": 332}}`. 332 is right: the
+  window 4 Dec 2025 – 3 Dec 2026 holds 332 days of the seed (which ends on 31 Oct 2026),
+  and no earlier live forecast has `slot_M4`. The file contains `slot_M4` (24 × 99).
+  The mean width of the 80 % interval is 312 €/MWh for M4 and 316 €/MWh for R-M4.
+- Local fallback: no forecast and no run at 11:15, so the fallback ran as agreed
+  (started 11:17:48, written 11:27:11, `logs/live_2026-12-04.log`). GitHub pushed first.
+  The local commit was dropped during the rebase, so the published file is GitHub's.
+  The two runs agree to 0.002 €/MWh for M0, M4 and R-M4 (M4 is reproducible across
+  machines). M1 differs by 0.03 €/MWh on average (at most 0.17 at the median, at most
+  9.2 €/MWh in a tail quantile); cause not checked. A dry run at 10:39 into a scratch
+  folder had already shown that the new R-M4 code runs.
+- Runs (public API): between 2 Dec 10:17 Berlin and 3 Dec 11:30, GitHub started one
+  scheduled run, on time for the 10:17 UTC cron (11:17 Berlin). That is after the end of
+  the 02:15–10:15 window, so the gate's "missing forecast after the issue time" branch
+  forecast at once. No hand-over; runner busy 2.5 min. None of the 12 earlier triggers
+  in the 24 h was started. Over the three days since D12.5, GitHub started one scheduled
+  run per day of about 12 triggers: 1 Dec 09:34, 2 Dec 09:00, 3 Dec 11:17 Berlin. The
+  4 Dec forecast was on time only because that one run happened to come before 12:00.
+  The cause is not known.
+- Track record, 3 Dec, an extreme day (mean price 558 €/MWh, maximum 994; SMARD and
+  Energy-Charts agree): CRPS M0 239.3, M1 244.5, M4 251.4 €/MWh; MAE 266, 270, 278;
+  80 % coverage 27 %, 22 %, 2 % (M4's 80 % interval contained 2 of 96 quarter-hours);
+  90 % coverage 35 %, 27 %, 9 %. Every model put the level far too low; M4's median was
+  about 280 €/MWh.
+- Live summary, M1 and M4, nine days (25 Nov – 3 Dec): mean daily CRPS M1 42.2 ± 25.3,
+  M4 44.5 ± 26.0 €/MWh (standard error of the daily mean); M4 − M1 = +2.4 ± 2.2. Without
+  3 Dec (eight days): M1 16.9 ± 1.7, M4 18.7 ± 2.7, M4 − M1 = +1.8 ± 2.4. One day
+  dominates the mean, and there are too few days to compare. R-M4 is scored from 4 Dec.
