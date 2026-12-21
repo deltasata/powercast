@@ -773,3 +773,44 @@ validation`. CRPS [95 % block-bootstrap interval], €/MWh:
   M4 44.5 ± 26.0 €/MWh (standard error of the daily mean); M4 − M1 = +2.4 ± 2.2. Without
   3 Dec (eight days): M1 16.9 ± 1.7, M4 18.7 ± 2.7, M4 − M1 = +1.8 ± 2.4. One day
   dominates the mean, and there are too few days to compare. R-M4 is scored from 4 Dec.
+
+## Daily run, 4–21 Dec 2026: three late forecasts; SMARD day gap not filled (fixed)
+
+- Forecasts for 5–21 Dec (17 days), all made by GitHub Actions:
+  - 14 on time, written between 10:17 and 11:48 Berlin.
+  - 3 late (written after the 12:00 auction): 13 Dec (written 12 Dec 15:54), 15 Dec
+    (14 Dec 15:16), 16 Dec (15 Dec 12:33). On those days GitHub started no run of the
+    workflow between 02:15 and 12:00. They are scored with `late=true`.
+  - D12.5 (triggers every 2 h) is unchanged. Option D (an endless chain) is still open.
+- Bug: a whole day missing inside the SMARD price series was not filled.
+  - SMARD's price file of 20 Dec has no values for delivery day 19 Dec; Energy-Charts
+    has all 96.
+  - `build.extend_from_ec` filled only missing values in existing rows, and appended
+    rows only after SMARD's last one. A day absent in the middle therefore stayed
+    absent, and the plan's rule for missing inputs (same slot one week earlier,
+    `dataset.fill_from_last_week`) replaced it.
+  - Affected: the forecast for 21 Dec (made 20 Dec). M1 used the prices of 12 Dec in
+    place of 19 Dec as its D−2 input. The 19 Dec values in M0's error history and in
+    Chronos-2's context were also last week's. R-M4 had 331 instead of 332 days of
+    history.
+  - The forecasts were valid under the plan, but used worse inputs than were public.
+    The 19 Dec forecast itself, and its score, are not affected: on 19 Dec SMARD had not
+    yet posted the 20 Dec prices, so 19 Dec was appended from Energy-Charts as usual.
+- Fix:
+  - `extend_from_ec` now adds every Energy-Charts MTU that SMARD lacks, inside gaps as
+    well as after the end. SMARD values are still preferred where both exist.
+  - `fill_prices_from_ec`, which builds the backtest dataset, is unchanged.
+  - New `tests/test_extend_from_ec.py` (2 tests; the gap test fails on the old code).
+    43 tests pass; ruff clean.
+  - On the real data, the refresh now fills 19 Dec (96 values from Energy-Charts), and
+    the recalibration history of the 20 and 21 Dec forecasts is 332 days.
+- Live track record, 25 Nov – 20 Dec (mean daily CRPS ± standard error of the daily
+  mean; 80 % coverage):
+  - M0 78.7 ± 17.2 €/MWh (26 days), 55 %.
+  - M1 34.5 ± 9.4 (25 days), 74 %.
+  - M4 31.5 ± 9.6 (25 days), 76 %.
+  - R-M4 24.1 ± 4.3 (16 days, from 4 Dec), 80 %.
+  - M4 − M1 = −3.0 ± 3.3 (25 days). R-M4 − M4 = −0.0 ± 0.1 (16 days): the same CRPS,
+    with coverage closer to 80 %, as in the backtest. Still too few days to compare.
+- `docs/BRIEF.md`: a three-page version of the explainer, up to date with the second
+  look and the live run.

@@ -101,8 +101,10 @@ def extend_from_ec(prices: pd.DataFrame, fund: pd.DataFrame,
     """Daily run: complete the newest SMARD values with Energy-Charts.
 
     SMARD posts the day-ahead price and the wind/solar forecasts hours later than
-    Energy-Charts (LOG step 5, probe of 23 Nov 2026). Prices: missing values are filled
-    and values after SMARD's last one appended (the sources agree exactly). Forecasts of
+    Energy-Charts (LOG step 5, probe of 23 Nov 2026). Prices: missing values are filled,
+    and MTUs that SMARD lacks altogether are added, both after SMARD's last one and in
+    gaps inside its series (SMARD left out all of 19 Dec 2026); the sources agree
+    exactly. Forecasts of
     load, wind and solar: missing values filled and appended (mean absolute differences
     0.15–36 MW, far below forecast errors). Measured values are not touched.
     """
@@ -112,14 +114,14 @@ def extend_from_ec(prices: pd.DataFrame, fund: pd.DataFrame,
     if "price" in ec:
         p = fill_prices_from_ec(prices, ec["price"])
         extra = ec["price"].dropna()
-        extra = extra[extra.index > p.index.max()]
+        extra = extra[~extra.index.isin(p.index)]         # after the end and inside gaps
         if len(extra):
             qh = QUARTER_HOUR_START_LOCAL.tz_convert("UTC")
             add = pd.DataFrame({"price": extra.to_numpy(),
                                 "mtu_min": np.where(extra.index >= qh, 15, 60),
                                 "zone": "DE-LU", "source": "energy-charts"}, index=extra.index)
             add = add.astype({c: prices[c].dtype for c in add.columns if c in prices.columns})
-            p = pd.concat([p, add[prices.columns]])
+            p = pd.concat([p, add[prices.columns]]).sort_index()
         n["price"] = int((p["source"] == "energy-charts").sum()
                          - (prices["source"] == "energy-charts").sum())
         prices = p
