@@ -794,8 +794,12 @@ validation`. CRPS [95 % block-bootstrap interval], €/MWh:
     Chronos-2's context were also last week's. R-M4 had 331 instead of 332 days of
     history.
   - The forecasts were valid under the plan, but used worse inputs than were public.
-    The 19 Dec forecast itself, and its score, are not affected: on 19 Dec SMARD had not
-    yet posted the 20 Dec prices, so 19 Dec was appended from Energy-Charts as usual.
+    The forecast for 20 Dec (made 19 Dec) is not affected: SMARD had not yet posted the
+    20 Dec prices, so 19 Dec was appended from Energy-Charts as usual.
+  - The 19 Dec score is affected: the run of 20 Dec found no 19 Dec prices, so its rows
+    in `track_record.csv` are empty. Every run rescores all live days from scratch, so
+    the next run, with the fix, fills them in. The track-record numbers below therefore
+    leave out 19 Dec.
 - Fix:
   - `extend_from_ec` now adds every Energy-Charts MTU that SMARD lacks, inside gaps as
     well as after the end. SMARD values are still preferred where both exist.
