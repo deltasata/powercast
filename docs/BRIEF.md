@@ -117,27 +117,37 @@ forecasts 24 hourly prices; one shared step splits them into quarter-hours.
 | M3 network, normal / JSU | 17.4 [15.6, 19.2] | 83 % / 80 % |
 | **M4 Chronos-2** | **15.4** [14.1, 16.8] | 78 % |
 
-- **Best:** Chronos-2 is 12 % below LEAR-QRA (p < 0.001) and best in every market
-  period.
+- **Best:** Chronos-2 is 12 % below LEAR-QRA (p < 0.001) and has the lowest CRPS in
+  every market period.
 - **Complex vs simple:** a split answer. The foundation model wins. The purpose-built
   network does **not** beat LEAR-QRA on test (p ≈ 0.4), although it did on validation.
 - **Memorisation check:** Chronos-2 might have seen German prices during pretraining. On
-  the 365 days after its release it still wins, 16.1 vs 17.0 (p = 0.003), but by 5 %
-  instead of 12 %.
+  the 365 days after its release it still beats LEAR-QRA, 16.1 vs 17.0 (p = 0.003), but
+  by 5 % instead of 12 %.
+  - Memorisation would show as a drop in the lead at the end of the pretraining data.
+    There is none at the release: the lead was 16 % in 2023, 8 % in 2024, 5.3 % in
+    Jan–Sep 2025 and 5.3 % after the release.
+  - If the pretraining data end earlier (not known), the drop after 2023 could be the
+    calmer market or the end of the data.
 - **Money:** a simulated 1 MW / 2 MWh battery plans each day by **linear programming**
   (exact optimisation of a linear profit under linear limits) at the forecast prices.
   It is then paid the real prices.
   - Profit is linear in price, so the battery needs only each forecast's **mean**.
   - Per MW per year: perfect foresight earns 75 500 €, naive 61 700 €.
   - Chronos-2 earns 6 700 [5 900, 7 600] € more than naive, which is 90.6 % of
-    perfect, and 2 000 € more than LEAR-QRA.
-  - The models rank in the same order by profit as by CRPS.
+    perfect, and 2 000 [1 400, 2 600] € more than LEAR-QRA.
+  - But in the year after its release, its lead over LEAR-QRA is only 300
+    [−300, 800] €, not significant.
+  - Lower CRPS goes with more profit only loosely: the Johnson's SU network has the
+    same CRPS as LEAR-QRA but earns 1 200 € more. The profit depends only on how the
+    day's forecast mean prices compare with each other.
 - **Second look** (planned in writing first):
   - **Combining** models by averaging their quantiles did not help: the best
     combination chosen on validation scored 15.94 vs 15.42 on test.
   - **Recalibration** corrects each forecast using where the real prices fell in its own
-    forecasts over the past 365 days. It brought every model's coverage to 79–80 %, and
-    for Chronos-2 it did so at no cost in CRPS.
+    forecasts over the past 365 days. It brought every model's coverage to 79–80 %.
+    For Chronos-2 the test CRPS was unchanged, but on validation it rose slightly
+    (4.18 to 4.20), so by the rule fixed in advance it was not adopted.
 
 ## 6. Running every day
 

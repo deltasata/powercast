@@ -29,16 +29,19 @@ the beginning, defining every term.
 
 1. **A pretrained foundation model, used without any training on this market, gives the
    best forecasts.** Chronos-2 has a CRPS of 15.4 €/MWh on the test period, 12 % below
-   the best simple model (LEAR with quantile regression, 17.5 €/MWh), and wins in every
-   market period, including the year after its weights were published.
+   the best simple model (LEAR with quantile regression, 17.5 €/MWh), and has the lowest
+   CRPS in every market period. In the year after its weights were published, which it
+   cannot have seen, its lead over LEAR is smaller (5 %) but still significant.
 2. **The distributional neural network does not beat the linear benchmark** on the test
    period (17.4 vs 17.5 €/MWh, Diebold–Mariano p = 0.4), although it did on validation.
    Gradient-boosted trees are the weakest learned model and badly overconfident.
-3. **Yes, a better forecast mean earns more.** A 1 MW / 2 MWh battery scheduled on
+3. **Mostly yes, but the link is loose.** A 1 MW / 2 MWh battery scheduled on
    Chronos-2 earns 6 700 €/MW/yr more than on the naive forecast (90.6 % of the
-   perfect-foresight profit, against 81.7 %), and 2 000 €/MW/yr more than on LEAR. The
-   schedule uses only the mean of each forecast distribution, so this tests the mean,
-   not the spread.
+   perfect-foresight profit, against 81.7 %), and 2 000 €/MW/yr more than on LEAR. In
+   the year after its release, the lead over LEAR (+330 €/MW/yr) is not significant, and
+   a network with the same CRPS as LEAR earns 1 200 €/MW/yr more than LEAR. The schedule
+   uses only the mean of each forecast distribution, so this tests the mean, not the
+   spread.
 
 ## The forecast
 
@@ -152,7 +155,8 @@ tables are produced by `scripts/report.py` from `results/` (full version:
 there too: CRPS intervals with 7- and 28-day bootstrap blocks and scores by hour
 ([`results/evaluation/test.json`](results/evaluation/test.json)), battery profit by market
 period ([`results/battery/test.json`](results/battery/test.json)), and the seed spread of
-the networks and the memorisation check
+the networks, the memorisation check, Diebold–Mariano tests with 14 and 28 lags, and the
+battery profit after the Chronos-2 release
 ([`results/evaluation/robustness_test.json`](results/evaluation/robustness_test.json)).
 
 **Terms.** *CRPS* (continuous ranked probability score): twice the mean pinball loss over the
@@ -222,7 +226,8 @@ holds only 51–60 % of them; LightGBM's holds 13 %. Details in `results/report_
 is scheduled each day by a linear programme on the forecast mean price and paid the
 real prices. The profit is linear in the prices, so a schedule that maximises the
 expected profit needs only the mean of the forecast distribution: this test measures
-how good the forecast mean is, not how good its spread is. Perfect foresight earns 75 547 [69 762, 81 821] €/MW/yr; the naive forecast
+how good the forecast mean is, not how good its spread is. (Bids that depend on the
+price, which the auction allows, could use the spread; they are not simulated.) Perfect foresight earns 75 547 [69 762, 81 821] €/MW/yr; the naive forecast
 61 709 [56 277, 67 676].
 
 ![Battery profit](figures/test_battery.png)
@@ -235,18 +240,32 @@ how good the forecast mean is, not how good its spread is. Perfect foresight ear
 | M3 network, JSU | +5 894 [+4 998, +6 698] | 89.5 % |
 | **M4 Chronos-2** | **+6 725** [+5 873, +7 561] | **90.6 %** |
 
-The profit order follows the CRPS order (the two networks' CRPS are indistinguishable,
-so their order is not meaningful). Chronos-2 earns 2 003 [1 448, 2 643] €/MW/yr
-more than LEAR (Diebold–Mariano p = 2.5 × 10⁻¹² on daily profits).
+A lower CRPS goes with more profit only loosely. The JSU network has the same CRPS as
+LEAR but earns 1 172 [631, 1 720] €/MW/yr more (p < 0.001): CRPS scores the whole
+distribution in every slot, while the profit depends only on the forecast mean prices
+of each day relative to each other. Chronos-2 earns 2 003 [1 448, 2 643] €/MW/yr more
+than LEAR (Diebold–Mariano p = 2.5 × 10⁻¹² on daily profits), but in the year after its
+release only 327 [−282, 847] (p = 0.13), and 380 [−157, 837] less than the JSU network
+(not significant). Its profit advantage therefore rests on 2021 – Oct 2025.
 
 **Could Chronos-2 have memorised the prices?** Its pretraining data are not fully known.
 The weights used are byte-identical to the first published version (30 Oct 2025). On
 the 365 days from 1 Nov 2025, which it cannot have seen, it still beats LEAR
-(CRPS 16.07 [13.98, 18.00] vs 16.97 [14.53, 18.90] €/MWh, p = 0.003) and both networks
-(p ≤ 0.05). Its lead over LEAR there is 5 %, against 12 % over the whole test period; over the
-whole quarter-hour period R3 it is 6 %, about the same, so the change of market may
-explain the smaller lead, but partial memorisation of earlier prices cannot be ruled
-out.
+(CRPS 16.07 [13.98, 18.00] vs 16.97 [14.53, 18.90] €/MWh, p = 0.003). It also beats both
+networks with the planned 7 lags (p = 0.02 and 0.05), but against the JSU network not
+with 14 or 28 lags (p = 0.07, 0.10). Memorisation would show as a fall in its lead where its pretraining data end.
+
+| Period | Lead of Chronos-2 over LEAR (CRPS) |
+|---|---|
+| 2021 / 2022 / 2023 | 12 % / 17 % / 16 % |
+| 2024 | 8 % [4, 11] |
+| Jan–Sep 2025 | 5.3 % [0.8, 7.3] |
+| 365 days after the release | 5.3 % [0.8, 7.8] |
+
+There is no fall at the release date. If the pretraining data run up to the release,
+this argues against memorisation. If they end earlier (not known), the fall from 2023 to
+2024 could come from a calmer market or from the end of the data; the two cannot be told
+apart here.
 
 **Combining and recalibrating: a second look.** Two ideas were tried after the test
 period had been scored, with every choice fixed in advance on validation
@@ -291,7 +310,10 @@ alongside in the daily job and is scored in the track record (D10.4).
 - **The error bars are probably too small.** The bootstrap intervals widen with the
   block length (LEAR's CRPS interval is 2.4, 3.1 and 4.2 €/MWh wide for 7-, 14- and
   28-day blocks), so days are correlated over more than two weeks. The Diebold–Mariano
-  p-values (7 lags) may be too small for the same reason; this was not tested.
+  p-values (7 lags, as planned) grow with 14 and 28 lags. Chronos-2 against LEAR stays
+  significant (after the release p = 0.003, 0.007, 0.016), but Chronos-2 against the
+  networks, after the release and in R3, rises from 0.02–0.05 (7 lags) to 0.06–0.10
+  (28 lags).
 - **The battery tests only the forecast mean.** Whether a better-calibrated distribution
   earns more (for example with a risk-averse trader) is not tested.
 - **Publication time of the load forecast.** The backtest assumes the load forecast for

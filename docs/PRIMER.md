@@ -128,7 +128,8 @@ both sources every 5 minutes on 23 November 2026:
 The surprise is the third row: the wind and solar forecasts for D appear only after
 the auction has closed. A model run before 12:00 therefore cannot know tomorrow's wind
 and solar forecast, only those for today (D−1) and yesterday (D−2). Many published
-studies use the forecast for D; that is information a real bidder would not have had.
+studies use the forecast for D; on these two sources it is not public before the
+auction (other sources, such as ENTSO-E, were not checked).
 The same rules are applied to the whole history back to 2015. That is an
 assumption, checked only on the days of November 2026, and it can fail in one
 direction: the backtest uses the load forecast for D as if it were always public by
@@ -394,7 +395,10 @@ Two properties are measured:
   claimed only if p < 0.05. When the best of several models is picked, the p-values
   are corrected for the number of comparisons (Holm's method). If, as the bootstrap
   check above suggests, days are correlated over more than 7 days, these p-values are
-  somewhat too small as well; this was not tested.
+  somewhat too small as well. Checked afterwards with 14 and 28 days: Chronos-2 against
+  LEAR-QRA stays significant everywhere, but Chronos-2 against the networks in the last
+  year after the Chronos-2 release (section 3.5) rises from p = 0.02–0.05 to
+  0.06–0.10.
 - **Spikes and negative prices are kept** in every score, and also scored on their
   own: negative prices, and **spikes**, defined as prices above the 99th percentile of
   the prices of the 365 days before D. They are the hardest and most valuable cases.
@@ -419,7 +423,7 @@ Test period, with error bars:
    other model (Diebold–Mariano p < 0.001). For scale: its CRPS is about 13 % of the
    mean price of the test period (15.4 against 115 €/MWh), and so is its validation
    CRPS (4.4 against 34 €/MWh): the scores differ between periods mainly because the
-   price level does. It is also best in each of the four market
+   price level does. It also has the lowest CRPS in each of the four market
    periods, for example 25.6 against 30.5 €/MWh for LEAR-QRA in the gas crisis, and
    16.0 against 17.0 in R3. On calibration, only the Johnson's SU network's 80 %
    interval is consistent with 80 % within its error bar. Chronos-2 is slightly
@@ -441,15 +445,19 @@ Test period, with error bars:
    Could Chronos-2 have memorised the prices? Its weights are exactly those published
    on 30 October 2025. On the 365 days after that, which it cannot have seen, it still
    beats LEAR-QRA (16.1 against 17.0 €/MWh, p = 0.003). Its lead there (about 5 %) is
-   smaller than over the whole test period (12 %), but about the same as over the
-   whole of R3 (16.0 against 17.0), which covers nearly the same days. So the smaller
-   lead goes with the new market period; whether some of the earlier, larger lead came
-   from memorisation cannot be told from this data.
+   smaller than over the whole test period (12 %). Memorisation would show as a fall in
+   the lead where the pretraining data end. The lead was 12–17 % in 2021–2023, 8 % in
+   2024, 5.3 % [0.8, 7.3] in January–September 2025 and 5.3 % [0.8, 7.8] after the
+   release: no fall at the release date. If the pretraining data run up to the release,
+   this argues against memorisation. If they end earlier (not known), the fall from 2023
+   to 2024 could come from a calmer market or from the end of the data; the two cannot be
+   told apart. Against the networks, the lead after the release is significant with the
+   planned 7-day correlation length (p = 0.02, 0.05) but not with 28 days (0.07, 0.10).
 3. **Money:** a simulated battery buys energy when the price is low and sells it
    when the price is high. Its **power** (the fastest it can charge or discharge) is
    1 MW and its **capacity** (the most energy it can store) is 2 MWh; it may sell at
-   most one full charge (2 MWh) per day, and 10 % of the energy is lost between charging
-   and discharging (the round-trip loss). It trades in the auction's time slots
+   most one full charge per day, and 10 % of the energy is lost between charging and
+   discharging (the round-trip loss), so a full charge of 2 MWh delivers about 1.9 MWh. It trades in the auction's time slots
    (quarter-hours since October 2025) and is assumed too small to move the price.
    Each day its charging plan is chosen by linear programming (an exact optimisation
    of a linear objective under linear constraints) to maximise the profit at the
@@ -459,17 +467,22 @@ Test period, with error bars:
    in the prices, so its expected value is the profit at the expected prices: a
    battery that maximises its expected profit needs only the **mean** of each forecast
    distribution (computed as the average of its 99 quantiles). This test therefore
-   measures the mean of each forecast, not its spread; the spread would matter to an
-   owner who also cares about risk, which is not simulated.
+   measures the mean of each forecast, not its spread. The spread would matter to an
+   owner who also cares about risk, or who bids with prices attached (the auction allows
+   this); neither is simulated.
 
    Profits are in € per year for each MW of battery power. With perfect knowledge of
    the prices the battery would earn 75 500 €/yr; on the naive forecast 61 700.
    Above the naive forecast: LEAR-QRA +4 700, trees +2 400, normal network +5 300,
    Johnson's SU network +5 900, Chronos-2 +6 700 [5 900, 7 600] €/yr. Chronos-2
    earns 2 000 [1 400, 2 600] €/yr more than LEAR-QRA, and reaches 90.6 % of the
-   perfect-knowledge profit, against 81.7 % for the naive forecast. The order by
-   profit matches the order by CRPS (the three models with nearly equal CRPS, LEAR-QRA
-   and the two networks, come in the middle).
+   perfect-knowledge profit, against 81.7 % for the naive forecast. A lower CRPS goes
+   with more profit only loosely: the Johnson's SU network has the same CRPS as
+   LEAR-QRA but earns 1 200 [600, 1 700] €/yr more. CRPS scores the whole distribution
+   in every slot; the profit depends only on how the forecast mean prices of a day
+   compare with each other. And in the year after the Chronos-2 release, its lead over
+   LEAR-QRA is only 300 [−300, 800] €/yr, not significant: its profit advantage rests on
+   2021 – October 2025.
 
 ---
 
