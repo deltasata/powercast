@@ -818,3 +818,33 @@ validation`. CRPS [95 % block-bootstrap interval], €/MWh:
     with coverage closer to 80 %, as in the backtest. Still too few days to compare.
 - `docs/BRIEF.md`: a three-page version of the explainer, up to date with the second
   look and the live run.
+
+### Daily run, 22–30 Dec 2026: Energy-Charts unreachable, no forecast for 30 Dec (fixed)
+
+- Failed runs (the Forecast step stopped after about 2 min, at 10:16 Berlin or later):
+  23, 24, 27 Dec (each followed by a later run that succeeded) and all three runs of
+  29 Dec.
+  - Cause: `fetch_ec` let a connection error or timeout of the Energy-Charts API stop
+    the whole run. On 30 Dec at 08:00 the API (and www.energy-charts.info) timed out
+    from this computer over IPv4 and IPv6 while SMARD answered. The GitHub logs need a
+    login and were not read; the failed steps have the same duration (one 120 s
+    timeout plus start-up), so the same cause is likely but not proven for each day.
+  - Effect: 3 late forecasts (24 Dec, made 23 Dec 12:34; 25 Dec, made 24 Dec 18:20;
+    28 Dec, made 27 Dec 14:27) and no forecast at all for 30 Dec. A forecast made now
+    would be after the auction, so 30 Dec stays a gap in the track record.
+- Fix: `fetch_ec` catches request errors, uses a 60 s timeout, and stops asking after
+  two failed connections. The run then uses SMARD alone, which Energy-Charts only
+  completes.
+  - Test: a run on a copy of the live state with the API unreachable (30 Dec, marked
+    backfill) completed in 4 min. SMARD had all prices up to 30 Dec and the load, wind
+    and solar forecasts up to 30 Dec 23:45, so nothing was missing at 10:15.
+  - New `tests/test_fetch_ec.py`; 44 tests pass.
+- SMARD posted the 19 Dec prices later; the GitHub track record has no empty rows. The
+  21 Nov prices are still missing from SMARD and, being older than the 21-day
+  Energy-Charts window, are replaced by those of 14 Nov.
+- Live track record, 24 Nov – 28 Dec (mean daily CRPS ± standard error; 80 % coverage):
+  - M0 71.7 ± 13.4 €/MWh (35 days), 58 %.
+  - M1 30.3 ± 7.0 (34 days), 74 %.
+  - M4 28.0 ± 7.2 (34 days), 78 %.
+  - R-M4 22.0 ± 3.0 (25 days, from 4 Dec), 82 %.
+  - M4 − M1 = −2.3 ± 2.5 (34 days). R-M4 − M4 = −0.0 ± 0.1 (25 days).

@@ -55,16 +55,33 @@ def fetch_ec(ec_dir: Path, today: str) -> dict[str, pd.Series]:
                                         "forecast_type": "day-ahead"},
               f"forecast_day-ahead_{pt}_de_{today}.json")
              for pt in ("load", "solar", "wind_onshore", "wind_offshore")]
+    # Energy-Charts only completes SMARD, so a failure here must not stop the run: the
+    # forecast is then made from SMARD alone (the API was unreachable on 29-30 Dec 2026
+    # and the uncaught timeout failed every run of 29 Dec)
+    down = False
     for endpoint, params, name in jobs:
+        if down:
+            print(f"Energy-Charts {name}: skipped (API unreachable)", flush=True)
+            continue
+        r = None
         for k in range(4):
-            r = requests.get(f"https://api.energy-charts.info/{endpoint}",
-                             params={**params, "start": start, "end": end}, timeout=120)
+            try:
+                r = requests.get(f"https://api.energy-charts.info/{endpoint}",
+                                 params={**params, "start": start, "end": end}, timeout=60)
+            except requests.RequestException as e:
+                print(f"Energy-Charts {name}: {type(e).__name__}", flush=True)
+                r = None
+                if isinstance(e, (requests.ConnectionError, requests.Timeout)) and k >= 1:
+                    down = True                     # two failed connections: give up
+                    break
+                time.sleep(10)
+                continue
             if r.status_code != 429:
                 break
             time.sleep(5 * 2 ** k)
-        if r.ok:
+        if r is not None and r.ok:
             (ec_dir / name).write_bytes(r.content)
-        else:
+        elif r is not None:
             print(f"Energy-Charts {name}: HTTP {r.status_code}", flush=True)
         time.sleep(2)
     return energycharts.load(ec_dir)
