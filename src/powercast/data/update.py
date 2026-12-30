@@ -17,7 +17,7 @@ from powercast.data import build, smard
 def update(prev_dir: Path, raw_root: Path, out_dir: Path, weeks: int = 3,
            ec_price: pd.Series | None = None) -> dict[str, pd.DataFrame]:
     for s in smard.SERIES:
-        smard.download(s, raw_root, last=weeks)
+        smard.download(s, raw_root, last=weeks, overwrite=True)
     new_p = build.build_prices(raw_root)
     if ec_price is not None:
         new_p = build.fill_prices_from_ec(new_p, ec_price)

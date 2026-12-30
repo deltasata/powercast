@@ -71,11 +71,13 @@ def _get(session: requests.Session, url: str, tries: int = 5) -> bytes:
     raise RuntimeError("unreachable")
 
 
-def download(series: Series, out_root: Path, workers: int = 4, last: int | None = None) -> Path:
+def download(series: Series, out_root: Path, workers: int = 4, last: int | None = None,
+             overwrite: bool = False) -> Path:
     """Download the weekly files of ``series`` into ``out_root/<key>/``.
 
     ``last``: only the most recent ``last`` weekly files (daily update). Files already
-    present are kept (the folder is one dated snapshot).
+    present are kept (the folder is one dated snapshot), unless ``overwrite``: the daily
+    run polls SMARD several times a day and must see values posted in between.
     """
     out = out_root / series.key
     out.mkdir(parents=True, exist_ok=True)
@@ -89,7 +91,7 @@ def download(series: Series, out_root: Path, workers: int = 4, last: int | None 
 
         def fetch(ts: int) -> None:
             f = out / f"{ts}.json"
-            if f.exists():
+            if f.exists() and not overwrite:
                 return
             url = (
                 f"{BASE}/{series.filter_id}/{series.region}/"

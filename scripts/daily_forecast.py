@@ -4,7 +4,9 @@ Usage (run each morning, e.g. by .github/workflows/daily.yml):
     python scripts/daily_forecast.py [--state data/live] [--out forecasts/live]
 
 1. Update the processed tables in --state (full download on the first run, otherwise
-   only the last three weekly SMARD files; missing prices filled from Energy-Charts).
+   only the last three weekly SMARD files), completed with Energy-Charts. The stored
+   tables keep these fills (prices marked source="energy-charts"); a later SMARD value
+   replaces a fill.
 2. Apply the publication rules for the issue time (D−1 11:00 Berlin): the live forecast
    sees exactly the information set of the backtest.
 3. Forecast with the live models (config/live.json) and the common quarter-hour layer.
@@ -42,17 +44,22 @@ SEED_POINTS = ROOT / "config" / "seed" / "lear_points.parquet"
 SHOW = [0.01, 0.05, 0.10, 0.25, 0.50, 0.75, 0.90, 0.95, 0.99]
 
 
-def fetch_ec(ec_dir: Path, today: str) -> dict[str, pd.Series]:
-    """Last three weeks of Energy-Charts prices and day-ahead forecasts (CC BY 4.0)."""
+def fetch_ec(ec_dir: Path, today: str, price_start: str | None = None) -> dict[str, pd.Series]:
+    """Last three weeks of Energy-Charts prices and day-ahead forecasts (CC BY 4.0).
+
+    ``price_start``: fetch prices from this earlier day, to fill an older gap in the
+    stored prices.
+    """
     import time
 
     import requests
 
     start = (pd.Timestamp(today) - pd.Timedelta(days=21)).date().isoformat()
     end = (pd.Timestamp(today) + pd.Timedelta(days=2)).date().isoformat()
-    jobs = [("price", {"bzn": "DE-LU"}, f"price_DE-LU_{today}.json")]
+    jobs = [("price", {"bzn": "DE-LU", "start": min(start, price_start or start)},
+             f"price_DE-LU_{today}.json")]
     jobs += [("public_power_forecast", {"country": "de", "production_type": pt,
-                                        "forecast_type": "day-ahead"},
+                                        "forecast_type": "day-ahead", "start": start},
               f"forecast_day-ahead_{pt}_de_{today}.json")
              for pt in ("load", "solar", "wind_onshore", "wind_offshore")]
     # Energy-Charts only completes SMARD, so a failure here must not stop the run: the
@@ -67,7 +74,7 @@ def fetch_ec(ec_dir: Path, today: str) -> dict[str, pd.Series]:
         for k in range(4):
             try:
                 r = requests.get(f"https://api.energy-charts.info/{endpoint}",
-                                 params={**params, "start": start, "end": end}, timeout=60)
+                                 params={**params, "end": end}, timeout=60)
             except requests.RequestException as e:
                 print(f"Energy-Charts {name}: {type(e).__name__}", flush=True)
                 r = None
@@ -87,12 +94,31 @@ def fetch_ec(ec_dir: Path, today: str) -> dict[str, pd.Series]:
     return energycharts.load(ec_dir)
 
 
+def oldest_price_gap(prices: pd.DataFrame, today: str, days: int = 365) -> str | None:
+    """First Berlin day, within ``days`` before ``today``, with a quarter-hour price missing."""
+    from powercast.config import QUARTER_HOUR_START_LOCAL
+
+    lo = max(pd.Timestamp(today, tz=MARKET_TZ) - pd.Timedelta(days=days),
+             QUARTER_HOUR_START_LOCAL)
+    hi = pd.Timestamp(today, tz=MARKET_TZ)                    # up to the end of yesterday
+    idx = pd.date_range(lo.tz_convert("UTC"), hi.tz_convert("UTC"), freq="15min",
+                        inclusive="left")
+    miss = idx[~idx.isin(prices["price"].dropna().index)]
+    return None if miss.empty else miss[0].tz_convert(MARKET_TZ).date().isoformat()
+
+
 def refresh(state: Path, today: str) -> dict[str, pd.DataFrame]:
     proc = state / "processed"
     raw = RAW_DIR / "smard" / today
     ec_dir = RAW_DIR / "energy-charts" / today
     ec_dir.mkdir(parents=True, exist_ok=True)
-    ec = fetch_ec(ec_dir, today)
+    gap = None
+    if (proc / "prices.parquet").exists():
+        gap = oldest_price_gap(pd.read_parquet(proc / "prices.parquet"), today)
+        if gap:
+            print(f"stored prices have a gap from {gap}; asking Energy-Charts from there",
+                  flush=True)
+    ec = fetch_ec(ec_dir, today, price_start=gap)
     if not (proc / "prices.parquet").exists():
         for s in smard.SERIES:
             smard.download(s, raw)
@@ -104,10 +130,13 @@ def refresh(state: Path, today: str) -> dict[str, pd.DataFrame]:
         tables = {"prices": prices, "fund": fund}
     else:
         tables = update.update(proc, raw, proc, weeks=3)
-    # the stored tables keep SMARD values only; Energy-Charts values are added for this
-    # run, so later SMARD postings are always used once they exist
+    # Energy-Charts fills are stored too: a gap older than the 21-day window would
+    # otherwise become permanent (21 Nov 2026). update.update lets new SMARD values
+    # replace stored ones, so a later SMARD posting still wins.
     prices, fund, n = build.extend_from_ec(tables["prices"], tables["fund"], ec)
     print("filled from Energy-Charts:", n, flush=True)
+    prices.to_parquet(proc / "prices.parquet")
+    fund.to_parquet(proc / "fundamentals.parquet")
     return {"prices": prices, "fund": fund}
 
 

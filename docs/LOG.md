@@ -848,3 +848,51 @@ validation`. CRPS [95 % block-bootstrap interval], €/MWh:
   - M4 28.0 ± 7.2 (34 days), 78 %.
   - R-M4 22.0 ± 3.0 (25 days, from 4 Dec), 82 %.
   - M4 − M1 = −2.3 ± 2.5 (34 days). R-M4 − M4 = −0.0 ± 0.1 (25 days).
+
+### Review of the scientific claims; live tables keep the Energy-Charts fills (30 Dec 2026)
+
+- Three independent reviews (statistics, models, data and leakage) read the code, the
+  saved results and the docs. No look-ahead leak and no error that changes a ranking was
+  found; 20 numbers in the docs were recomputed and match. Claims that went too far were
+  corrected in README, PRIMER and BRIEF:
+  - Memorisation check: the old argument compared the year after the Chronos-2 release
+    with R3, which is nearly the same days. Now compared with the period before the
+    release: lead of M4 over M1 12 / 17 / 16 % (2021 / 22 / 23), 7.9 % [4.5, 11.0]
+    (2024), 5.3 % [0.8, 7.3] (Jan–Sep 2025), 5.3 % [0.8, 7.8] (after the release). No
+    fall at the release; a fall at an earlier, unknown end of the pretraining data
+    cannot be told apart from the calmer market.
+  - Money: "the profit order follows the CRPS order" removed. M3-JSU earns 1 172
+    [631, 1 720] €/MW/yr more than M1 at equal CRPS. In the year after the release,
+    M4 − M1 is +327 [−282, +847] €/MW/yr (DM p = 0.13) and M4 − M3-JSU −380
+    [−837, +157]: the profit lead of M4 rests on 2021 – Oct 2025.
+  - DM lag sensitivity (planned: 7 lags): M4 < M1 stays significant with 14 and 28 lags
+    (after the release p = 0.003 / 0.007 / 0.016). M4 < M3-JSU after the release 0.047 /
+    0.072 / 0.101, in R3 0.039 / 0.060 / 0.088; M4 < M3-normal 0.021 / 0.041 / 0.071
+    and 0.016 / 0.033 / 0.060. "Best in every period" now reads "lowest CRPS in every
+    period".
+  - BRIEF: recalibration raised the validation CRPS of M4 slightly (4.178 → 4.197), so
+    "at no cost in CRPS" is now stated for test only. PRIMER: a full charge delivers
+    1.9 MWh, not 2; the D wind and solar forecasts are not public before the auction on
+    SMARD and Energy-Charts (ENTSO-E not checked).
+  - New numbers from `scripts/robustness.py` (section 4 of its docstring), saved in
+    `results/evaluation/robustness_test.json`; run with `--keep-seeds`, the earlier
+    entries are reproduced exactly.
+  - Noted by the reviews, not changed: some scores weight MTUs rather than days (PIT,
+    scores by hour); spikes fall mostly in 2021–22 because the threshold follows the
+    rising price level; CRPS from 99 quantiles is about 1 % high for every model; the
+    no-peek check does not cover the daily job, QRA or recalibration (checked by hand:
+    no leak); the network-vs-LEAR result holds for this tuning budget (30 trials, the
+    best window at the edge of the grid).
+- Live tables (D12.6): Energy-Charts fills are now stored, prices marked
+  `source="energy-charts"`; new SMARD values still replace them. Energy-Charts prices are
+  fetched back to the oldest gap of the past 365 days, so 21 Nov will be filled once
+  the API answers again.
+- Second bug found: while waiting for the load forecast, the run refreshes every 5 min,
+  but `smard.download` kept the weekly files it had already fetched that day, so a later
+  SMARD posting was never seen. Without Energy-Charts this would have meant last week's
+  load forecast at 11:40. `update.update` now overwrites them.
+- Test: run on a copy of the live state with Energy-Charts unreachable: gap of 21 Nov
+  detected, forecast identical to the earlier test run. 45 tests pass; ruff clean.
+- Risk left: if Energy-Charts is down and SMARD has not yet posted the D−1 prices or
+  wind and solar forecasts at 10:15 (as at 08:20 on 24 Nov), the LEAR inputs have gaps.
+  On 30 Dec SMARD had them all by 08:00.

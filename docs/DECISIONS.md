@@ -459,6 +459,25 @@ choice; evidence; later decisions that depend on it.
   covered by the test.
 - **Affects:** `.github/workflows/daily.yml`, `tests/test_gate.py`, README.
 
+### D12.6 Keeping the Energy-Charts fills in the stored live tables (30 Dec 2026)
+- **Question:** the daily run fills SMARD's missing values from Energy-Charts (LOG step 12)
+  but stored only SMARD values, and Energy-Charts is fetched for the last 21 days. A day
+  that SMARD never posts (21 Nov 2026) therefore became permanent after 21 days and was
+  replaced by last week's prices. Keep the fills?
+- **Options:**
+  - A. Keep SMARD only (as before): the stored table is one source; old gaps are lost.
+  - B. Store the fills, prices marked `source="energy-charts"`; a later SMARD value
+    replaces a fill (`update.update` prefers new SMARD values): gaps stay filled.
+  - C. B, plus fetch Energy-Charts prices back to the oldest gap of the past 365 days:
+    also repairs gaps that are already older than 21 days.
+- **Chosen:** C.
+- **Evidence:** the two sources agree exactly on all 134 163 shared prices (D2 cross-check);
+  forecast differences are far below forecast errors. The backtest dataset is built the
+  same way (`build.fill_prices_from_ec`), so B/C bring the live tables closer to it.
+- **Affects:** `scripts/daily_forecast.py` (`refresh`, `fetch_ec`, `oldest_price_gap`),
+  `tests/test_fetch_ec.py`. Cached LEAR point forecasts made with a filled day are not
+  recomputed.
+
 ### D10.3 Combined and recalibrated forecasts (second look, 1 Dec 2026)
 - **Question:** does an equal-weight quantile average of several models (C*), or a
   rolling recalibration of the forecast CDF (R-), give a better published forecast than
